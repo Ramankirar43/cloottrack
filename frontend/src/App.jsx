@@ -178,7 +178,7 @@ export default function App() {
       {isProcessing && (
         <div className="notice processing">
           <span className="spinner" />
-          <span><strong>Analyzing your reviews</strong> — themes and sentiment will appear here when processing finishes.</span>
+          <span><strong>Analyzing your reviews</strong> — {appStatus.message}</span>
         </div>
       )}
       {appStatus?.status === "failed" && (

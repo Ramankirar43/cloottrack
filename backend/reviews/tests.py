@@ -327,6 +327,36 @@ class ReviewApiTests(TestCase):
         self.assertEqual(export.status_code, 200)
         self.assertIn("TEST-1,Delivery,Delivery Time,negative", export.content.decode("utf-8"))
 
+    def test_processing_batch_exposes_labels_as_chunks_finish(self):
+        batch = ImportBatch.objects.create(
+            status=ImportBatch.Status.PROCESSING,
+            review_count=2,
+        )
+        review = Review.objects.create(
+            batch=batch,
+            review_id="TEST-1",
+            date="2026-01-03",
+            city="Pune",
+            platform="android",
+            rating=2,
+            review_text="Delivery was late",
+        )
+        ReviewLabel.objects.create(
+            review=review,
+            theme="Delivery",
+            sub_theme="Delivery Time",
+            sentiment=ReviewLabel.Sentiment.NEGATIVE,
+        )
+
+        status_response = self.client.get("/api/status")
+        dashboard = self.client.get("/api/dashboard")
+        reviews = self.client.get("/api/reviews?theme=Delivery")
+
+        self.assertEqual(status_response.data["analyzed_count"], 1)
+        self.assertIn("1 of 2 reviews so far", status_response.data["message"])
+        self.assertEqual(dashboard.data["total_reviews"], 1)
+        self.assertEqual(reviews.data["results"][0]["review_id"], "TEST-1")
+
 
 class ImportWorkerTests(TestCase):
     @patch("reviews.management.commands.process_imports.classify_reviews")

@@ -15,6 +15,7 @@ from rest_framework.response import Response
 from .models import ImportBatch, Review, ReviewLabel
 
 LABEL_AVAILABLE_STATUSES = (
+    ImportBatch.Status.PROCESSING,
     ImportBatch.Status.COMPLETED,
     ImportBatch.Status.PARTIAL,
 )
@@ -40,13 +41,18 @@ def processing_status(request):
         message = settings.LLM_CONFIGURATION_ERROR
     elif batch and batch.status == ImportBatch.Status.FAILED:
         message = batch.error_message
-    elif batch and batch.status in (ImportBatch.Status.QUEUED, ImportBatch.Status.PROCESSING):
+    elif batch and batch.status == ImportBatch.Status.QUEUED:
         message = "Reviews are being analyzed. This page will refresh automatically."
     analyzed_count = (
         ReviewLabel.objects.filter(review__batch=batch).values("review_id").distinct().count()
         if batch and batch.status in LABEL_AVAILABLE_STATUSES
         else 0
     )
+    if batch and batch.status == ImportBatch.Status.PROCESSING:
+        message = (
+            f"Analysis has completed for {analyzed_count} of {batch.review_count} reviews so far. "
+            "Results appear below as each batch finishes."
+        )
     if batch and batch.status == ImportBatch.Status.PARTIAL:
         failed_count = batch.review_count - analyzed_count
         message = (
